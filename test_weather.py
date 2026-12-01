@@ -120,6 +120,14 @@ class MainTest(unittest.TestCase):
         self.assertIn("76%", out)
         self.assertIn("14.3km/h", out)
 
+    def test_place_without_country(self):
+        # Open-Meteo omits "country" for some places, e.g. McMurdo Station in Antarctica.
+        mcmurdo = {"name": "McMurdo Station", "country_code": "AQ", "latitude": -77.8, "longitude": 166.8}
+        with mock.patch.object(weather, "fetch_json", side_effect=[{"results": [mcmurdo]}, FORECAST]):
+            code, out, _ = self.run_main("McMurdo Station")
+        self.assertEqual(code, 0)
+        self.assertIn("Weather in McMurdo Station:\n", out)
+
     def test_unknown_location_exits_with_error(self):
         with mock.patch.object(weather, "fetch_json", side_effect=fake_api):
             code, out, err = self.run_main("Nowhereville")

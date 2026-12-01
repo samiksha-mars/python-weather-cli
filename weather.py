@@ -86,8 +86,9 @@ def main(argv=None) -> None:
         units = data.get("current_units", {})
         code = current.get("weather_code")
 
+        location = ", ".join(str(part) for part in (place.get("name"), place.get("country")) if part)
         report = "\n".join([
-            f"Weather in {place.get('name')}, {place.get('country')}:",
+            f"Weather in {location}:",
             f"  Condition:   {WEATHER_CODES.get(code, 'Unknown')}",
             f"  Temperature: {current['temperature_2m']}{units.get('temperature_2m', '°C')}",
             f"  Feels like:  {current['apparent_temperature']}{units.get('apparent_temperature', '°C')}",
