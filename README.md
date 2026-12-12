@@ -28,6 +28,10 @@ Weather in London, United Kingdom:
   Wind speed:  14.3km/h
 ```
 
+The exit status is 0 on success, 1 if the weather could not be fetched (unknown
+city, network error, unexpected response), 2 for invalid arguments and 130 if
+interrupted with Ctrl-C.
+
 ## Data source
 
 - Geocoding: https://geocoding-api.open-meteo.com/v1/search

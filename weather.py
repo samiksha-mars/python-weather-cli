@@ -136,6 +136,10 @@ def main(argv=None) -> None:
     except WeatherError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:
+        # Ctrl-C while waiting on the network: stop quietly with the conventional status.
+        print(file=sys.stderr)
+        sys.exit(130)
     print(report)
 
 

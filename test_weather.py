@@ -244,6 +244,13 @@ class MainTest(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("did not respond", err)
 
+    def test_ctrl_c_exits_without_traceback(self):
+        with mock.patch.object(weather, "fetch_json", side_effect=KeyboardInterrupt):
+            code, out, err = self.run_main("London")
+        self.assertEqual(code, 130)
+        self.assertEqual(out, "")
+        self.assertNotIn("Traceback", err)
+
     def test_malformed_forecast_exits_with_error(self):
         responses = {"missing current": {}, "missing field": {"current": {"weather_code": 2}}}
         for name, forecast in responses.items():
