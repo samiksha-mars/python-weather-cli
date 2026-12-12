@@ -48,9 +48,12 @@ def fetch_json(url: str) -> dict:
     except (OSError, http.client.HTTPException) as exc:
         raise WeatherError(f"network error while contacting Open-Meteo: {exc}") from exc
     try:
-        return json.loads(body.decode("utf-8"))
+        data = json.loads(body.decode("utf-8"))
     except ValueError as exc:
         raise WeatherError("Open-Meteo sent a response that is not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise WeatherError("Open-Meteo sent a response that is not a JSON object")
+    return data
 
 
 def geocode(name: str) -> dict:

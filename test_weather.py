@@ -76,6 +76,13 @@ class FetchJsonTest(unittest.TestCase):
             with self.assertRaisesRegex(weather.WeatherError, "not valid JSON"):
                 weather.fetch_json("https://example.invalid/")
 
+    def test_json_that_is_not_an_object(self):
+        for payload in ([], None, "London", 42):
+            with self.subTest(payload=payload):
+                with mock.patch("urllib.request.urlopen", return_value=fake_response(payload)):
+                    with self.assertRaisesRegex(weather.WeatherError, "not a JSON object"):
+                        weather.fetch_json("https://example.invalid/")
+
 
 class WeatherCodesTest(unittest.TestCase):
 
