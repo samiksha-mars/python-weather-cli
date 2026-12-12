@@ -180,6 +180,12 @@ class FormatReportTest(unittest.TestCase):
         forecast = {**FORECAST, "current": {**FORECAST["current"], "weather_code": 42}}
         self.assertIn("  Condition:   Unknown\n", weather.format_report(LONDON, forecast))
 
+    def test_null_value_is_shown_as_not_available(self):
+        forecast = {**FORECAST, "current": {**FORECAST["current"], "apparent_temperature": None}}
+        report = weather.format_report(LONDON, forecast)
+        self.assertIn("  Feels like:  n/a\n", report)
+        self.assertNotIn("None", report)
+
     def test_missing_field(self):
         current = dict(FORECAST["current"])
         del current["wind_speed_10m"]

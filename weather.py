@@ -117,7 +117,9 @@ def format_report(place: dict, forecast: dict) -> str:
     for label, field, default_unit in REPORT_FIELDS:
         if field not in current:
             raise WeatherError(f"Open-Meteo response is missing '{field}'")
-        lines.append(f"  {label + ':':<{LABEL_WIDTH}}{current[field]}{units.get(field, default_unit)}")
+        value = current[field]
+        shown = "n/a" if value is None else f"{value}{units.get(field, default_unit)}"
+        lines.append(f"  {label + ':':<{LABEL_WIDTH}}{shown}")
     return "\n".join(lines)
 
 
