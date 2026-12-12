@@ -142,6 +142,51 @@ class GeocodeTest(unittest.TestCase):
                         weather.geocode("London")
 
 
+class GetCurrentWeatherTest(unittest.TestCase):
+
+    def test_requests_every_reported_variable(self):
+        with mock.patch.object(weather, "fetch_json", return_value=FORECAST) as fetch:
+            weather.get_current_weather(51.5, -0.12)
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(fetch.call_args.args[0]).query)
+        self.assertEqual(query["latitude"], ["51.5"])
+        self.assertEqual(query["longitude"], ["-0.12"])
+        self.assertEqual(set(query["current"][0].split(",")), set(FORECAST["current"]))
+
+
+class FormatReportTest(unittest.TestCase):
+
+    def test_report_layout(self):
+        self.assertEqual(weather.format_report(LONDON, FORECAST), "\n".join([
+            "Weather in London, United Kingdom:",
+            "  Condition:   Partly cloudy",
+            "  Temperature: 12.4°C",
+            "  Feels like:  11.8°C",
+            "  Humidity:    76%",
+            "  Wind speed:  14.3km/h",
+        ]))
+
+    def test_uses_units_reported_by_open_meteo(self):
+        forecast = {**FORECAST, "current_units": {**FORECAST["current_units"], "temperature_2m": "°F"}}
+        self.assertIn("  Temperature: 12.4°F\n", weather.format_report(LONDON, forecast))
+
+    def test_default_units_when_open_meteo_sends_none(self):
+        for units in ({}, None, "metric"):
+            with self.subTest(current_units=units):
+                report = weather.format_report(LONDON, {**FORECAST, "current_units": units})
+                self.assertIn("12.4°C", report)
+                self.assertIn("14.3km/h", report)
+
+    def test_unknown_weather_code(self):
+        forecast = {**FORECAST, "current": {**FORECAST["current"], "weather_code": 42}}
+        self.assertIn("  Condition:   Unknown\n", weather.format_report(LONDON, forecast))
+
+    def test_missing_field(self):
+        current = dict(FORECAST["current"])
+        del current["wind_speed_10m"]
+        with self.assertRaisesRegex(weather.WeatherError, "missing 'wind_speed_10m'"):
+            weather.format_report(LONDON, {**FORECAST, "current": current})
+
+
 class MainTest(unittest.TestCase):
 
     def run_main(self, *argv):

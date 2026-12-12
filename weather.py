@@ -26,6 +26,15 @@ WEATHER_CODES = {
     95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with heavy hail",
 }
 
+# Values shown below the condition: (label, Open-Meteo "current" variable, unit if the API omits one).
+REPORT_FIELDS = [
+    ("Temperature", "temperature_2m", "°C"),
+    ("Feels like", "apparent_temperature", "°C"),
+    ("Humidity", "relative_humidity_2m", "%"),
+    ("Wind speed", "wind_speed_10m", "km/h"),
+]
+LABEL_WIDTH = len("Temperature: ")
+
 
 class WeatherError(Exception):
     """A problem fetching or understanding weather data, with a user-facing message."""
@@ -88,9 +97,28 @@ def get_current_weather(latitude: float, longitude: float) -> dict:
     params = urllib.parse.urlencode({
         "latitude": latitude,
         "longitude": longitude,
-        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
+        "current": ",".join(["weather_code"] + [field for _, field, _ in REPORT_FIELDS]),
     })
     return fetch_json(f"{FORECAST_URL}?{params}")
+
+
+def format_report(place: dict, forecast: dict) -> str:
+    """Render the geocoded ``place`` and its Open-Meteo ``forecast`` as the text report."""
+    current = forecast.get("current")
+    if not isinstance(current, dict):
+        raise WeatherError("Open-Meteo response did not include current weather")
+    units = forecast.get("current_units")
+    if not isinstance(units, dict):
+        units = {}
+
+    location = ", ".join(str(part) for part in (place.get("name"), place.get("country")) if part)
+    condition = WEATHER_CODES.get(current.get("weather_code"), "Unknown")
+    lines = [f"Weather in {location}:", f"  {'Condition:':<{LABEL_WIDTH}}{condition}"]
+    for label, field, default_unit in REPORT_FIELDS:
+        if field not in current:
+            raise WeatherError(f"Open-Meteo response is missing '{field}'")
+        lines.append(f"  {label + ':':<{LABEL_WIDTH}}{current[field]}{units.get(field, default_unit)}")
+    return "\n".join(lines)
 
 
 def main(argv=None) -> None:
@@ -101,27 +129,10 @@ def main(argv=None) -> None:
 
     try:
         place = geocode(args.city)
-        data = get_current_weather(place["latitude"], place["longitude"])
-        current = data.get("current")
-        if not isinstance(current, dict):
-            raise WeatherError("Open-Meteo response did not include current weather")
-        units = data.get("current_units", {})
-        code = current.get("weather_code")
-
-        location = ", ".join(str(part) for part in (place.get("name"), place.get("country")) if part)
-        report = "\n".join([
-            f"Weather in {location}:",
-            f"  Condition:   {WEATHER_CODES.get(code, 'Unknown')}",
-            f"  Temperature: {current['temperature_2m']}{units.get('temperature_2m', '°C')}",
-            f"  Feels like:  {current['apparent_temperature']}{units.get('apparent_temperature', '°C')}",
-            f"  Humidity:    {current['relative_humidity_2m']}{units.get('relative_humidity_2m', '%')}",
-            f"  Wind speed:  {current['wind_speed_10m']}{units.get('wind_speed_10m', 'km/h')}",
-        ])
+        forecast = get_current_weather(place["latitude"], place["longitude"])
+        report = format_report(place, forecast)
     except WeatherError as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
-    except KeyError as exc:
-        print(f"Error: Open-Meteo response is missing {exc}", file=sys.stderr)
         sys.exit(1)
     print(report)
 
