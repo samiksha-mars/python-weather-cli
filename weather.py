@@ -31,6 +31,16 @@ class WeatherError(Exception):
     """A problem fetching or understanding weather data, with a user-facing message."""
 
 
+def api_error_reason(error: urllib.error.HTTPError) -> str:
+    """Return the "reason" from an Open-Meteo JSON error body, or "" if there isn't one."""
+    try:
+        body = json.loads(error.read().decode("utf-8"))
+    except Exception:  # the body is optional extra detail; never let it mask the HTTP error
+        return ""
+    reason = body.get("reason") if isinstance(body, dict) else None
+    return reason.strip() if isinstance(reason, str) else ""
+
+
 def fetch_json(url: str) -> dict:
     """GET ``url`` and decode its JSON body, raising WeatherError on any failure."""
     request = urllib.request.Request(url, headers={"User-Agent": "weather-cli/1.0"})
@@ -38,7 +48,9 @@ def fetch_json(url: str) -> dict:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             body = response.read()
     except urllib.error.HTTPError as exc:
-        raise WeatherError(f"Open-Meteo returned HTTP {exc.code} {exc.reason}") from exc
+        message = f"Open-Meteo returned HTTP {exc.code} {exc.reason}"
+        reason = api_error_reason(exc)
+        raise WeatherError(f"{message}: {reason}" if reason else message) from exc
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, TimeoutError):
             raise WeatherError(f"Open-Meteo did not respond within {TIMEOUT} seconds") from exc

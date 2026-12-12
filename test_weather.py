@@ -69,6 +69,24 @@ class FetchJsonTest(unittest.TestCase):
             with self.assertRaisesRegex(weather.WeatherError, "did not respond within 15 seconds"):
                 weather.fetch_json("https://example.invalid/")
 
+    def test_http_error_includes_open_meteo_reason(self):
+        body = io.BytesIO(b'{"error": true, "reason": "Latitude must be in range of -90 to 90."}')
+        error = urllib.error.HTTPError("https://example.invalid/", 400, "Bad Request", {}, body)
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(weather.WeatherError) as caught:
+                weather.fetch_json("https://example.invalid/")
+        self.assertEqual(str(caught.exception),
+                         "Open-Meteo returned HTTP 400 Bad Request: Latitude must be in range of -90 to 90.")
+
+    def test_http_error_without_json_body(self):
+        for body in (None, io.BytesIO(b"<html>Bad Gateway</html>"), io.BytesIO(b'["oops"]')):
+            with self.subTest(body=body):
+                error = urllib.error.HTTPError("https://example.invalid/", 502, "Bad Gateway", {}, body)
+                with mock.patch("urllib.request.urlopen", side_effect=error):
+                    with self.assertRaises(weather.WeatherError) as caught:
+                        weather.fetch_json("https://example.invalid/")
+                self.assertEqual(str(caught.exception), "Open-Meteo returned HTTP 502 Bad Gateway")
+
     def test_invalid_json(self):
         response = mock.MagicMock()
         response.__enter__.return_value.read.return_value = b"<html>oops</html>"
