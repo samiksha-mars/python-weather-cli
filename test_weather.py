@@ -104,6 +104,25 @@ class GeocodeTest(unittest.TestCase):
             with self.assertRaises(weather.WeatherError):
                 weather.geocode("Nowhereville")
 
+    def test_city_name_is_url_encoded(self):
+        with mock.patch.object(weather, "fetch_json", return_value={"results": [LONDON]}) as fetch:
+            weather.geocode("São Paulo & Co")
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(fetch.call_args.args[0]).query)
+        self.assertEqual(query["name"], ["São Paulo & Co"])
+
+    def test_malformed_results(self):
+        responses = {
+            "results not a list": {"results": {"name": "London"}},
+            "result not an object": {"results": ["London"]},
+            "missing latitude": {"results": [{"name": "London", "longitude": -0.12}]},
+            "missing longitude": {"results": [{"name": "London", "latitude": 51.5}]},
+        }
+        for name, response in responses.items():
+            with self.subTest(name):
+                with mock.patch.object(weather, "fetch_json", return_value=response):
+                    with self.assertRaisesRegex(weather.WeatherError, "^Open-Meteo response"):
+                        weather.geocode("London")
+
 
 class MainTest(unittest.TestCase):
 

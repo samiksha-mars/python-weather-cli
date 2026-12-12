@@ -57,12 +57,19 @@ def fetch_json(url: str) -> dict:
 
 
 def geocode(name: str) -> dict:
+    """Return the best Open-Meteo geocoding match for ``name``; it has latitude and longitude."""
     params = urllib.parse.urlencode({"name": name, "count": 1, "language": "en", "format": "json"})
     data = fetch_json(f"{GEOCODING_URL}?{params}")
     results = data.get("results")
     if not results:
         raise WeatherError(f"Location not found: {name}")
-    return results[0]
+    if not isinstance(results, list) or not isinstance(results[0], dict):
+        raise WeatherError("Open-Meteo response has malformed geocoding results")
+    place = results[0]
+    for field in ("latitude", "longitude"):
+        if field not in place:
+            raise WeatherError(f"Open-Meteo response is missing '{field}'")
+    return place
 
 
 def get_current_weather(latitude: float, longitude: float) -> dict:
